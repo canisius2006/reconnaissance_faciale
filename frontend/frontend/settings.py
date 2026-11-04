@@ -80,7 +80,7 @@ ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
 ACCOUNT_EMAIL_VERIFICATION = "mandatory"   # "mandatory" en production
 
-LOGIN_REDIRECT_URL = "/dashboard/"
+LOGIN_REDIRECT_URL = "/list/"
 LOGOUT_REDIRECT_URL = "/"
 
 
@@ -98,7 +98,7 @@ EMAIL_HOST = config("EMAIL_HOST_GMAIL")
 DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL_GMAIL")
 SERVER_EMAIL = EMAIL_HOST_USER
 ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Oeil de Dieu]"
-#ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Mon site] "
+
 
 ROOT_URLCONF = 'frontend.urls'
 
@@ -197,3 +197,62 @@ MEDIA_ROOT = BASE_DIR/'media'
 STATIC_ROOT = BASE_DIR / 'staticfiles'  # ← c'est ça qui manque
 # L'URL publique pour accéder à ces fichiers via le navigateur
 MEDIA_URL = '/media/'
+
+
+LOG_DIR = BASE_DIR / "logs"
+LOG_DIR.mkdir(exist_ok=True)  # crée le dossier logs/ s'il n'existe pas encore
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,  # ne pas couper les loggers de Celery/autres libs
+
+    "formatters": {
+        "verbose": {
+            "format": "[{asctime}] {levelname} {name} — {message}",
+            "style": "{",
+        },
+    },
+
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "verbose",
+        },
+        "fichier_app": {
+            "class": "logging.handlers.RotatingFileHandler",
+            "filename": LOG_DIR / "django.log",
+            "maxBytes": 5 * 1024 * 1024,   # 5 Mo par fichier
+            "backupCount": 5,              # garde les 5 derniers fichiers
+            "formatter": "verbose",
+        },
+        "fichier_erreurs": {
+            "class": "logging.handlers.RotatingFileHandler",
+            "filename": LOG_DIR / "erreurs.log",
+            "maxBytes": 5 * 1024 * 1024,
+            "backupCount": 5,
+            "level": "ERROR",
+            "formatter": "verbose",
+        },
+    },
+
+    "loggers": {
+        # Erreurs serveur (500, exceptions dans les vues)
+        "django.request": {
+            "handlers": ["console", "fichier_app", "fichier_erreurs"],
+            "level": "ERROR",
+            "propagate": False,
+        },
+        # Logs applicatifs généraux Django (warnings, sécurité, etc.)
+        "django": {
+            "handlers": ["console", "fichier_app"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        # Ton app : à utiliser dans views.py, tasks.py, analyseur.py...
+        "liveservor": {
+            "handlers": ["console", "fichier_app", "fichier_erreurs"],
+            "level": "INFO",
+            "propagate": False,
+        },
+    },
+}
